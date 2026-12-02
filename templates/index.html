@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Flip Finder</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Card Flip Finder</h1>
+    <p>Raw cards worth grading, ranked by expected profit, price trend and sales volume.</p>
+  </div>
+  <button class="ghost" id="settingsBtn" type="button">Settings</button>
+</header>
+
+<nav class="modes" role="tablist">
+  <button type="button" class="mode active" data-mode="flips" role="tab">Find flips</button>
+  <button type="button" class="mode" data-mode="comps" role="tab">Card comps</button>
+</nav>
+
+<main id="compsView" class="hidden">
+  <section class="panel">
+    <h2>Look up comps</h2>
+    <form id="compsForm" class="comps-search">
+      <label>Card name
+        <input id="compsQuery" type="text" placeholder="e.g. Charizard Base Set 4, Mahomes 2017 Prizm 269, Black Lotus" autocomplete="off">
+      </label>
+      <label>Look on
+        <select id="compsWhere">
+          <option value="both">TCG + sports</option>
+          <option value="tcg">TCG and other (PriceCharting)</option>
+          <option value="sports">Sports (SportsCardsPro)</option>
+        </select>
+      </label>
+      <button class="primary" type="submit">Search</button>
+    </form>
+    <div id="compsMatches"></div>
+  </section>
+  <section class="panel hidden" id="compsResult"></section>
+</main>
+
+<main id="flipsView">
+  <section class="panel">
+    <h2>1. Pick a category</h2>
+    <div class="cats" id="groups">
+      <button type="button" class="cat" data-group="TCG">TCG</button>
+      <button type="button" class="cat" data-group="nfl">NFL</button>
+      <button type="button" class="cat" data-group="baseball">Baseball</button>
+      <button type="button" class="cat" data-group="custom">Other (search)</button>
+    </div>
+    <div class="cats sub hidden" id="tcgGames"></div>
+
+    <div id="customBox" class="hidden custom">
+      <label>Search for any card, player or set
+        <input id="query" type="text" placeholder="e.g. Victor Wembanyama Prizm, Caitlin Clark, Marvel, UFC">
+      </label>
+      <label>Look on
+        <select id="searchSite">
+          <option value="both">PriceCharting + SportsCardsPro</option>
+          <option value="tcg">PriceCharting (TCG and other)</option>
+          <option value="sports">SportsCardsPro (sports)</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="setsBox" class="hidden">
+      <div class="row-between">
+        <h3>Sets to scan</h3>
+        <span class="muted small" id="setsNote"></span>
+      </div>
+      <input id="setFilter" type="search" placeholder="Filter sets…">
+      <div class="sets" id="sets"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>2. Filters</h2>
+    <div class="filters">
+      <label>Min raw price ($)<input id="minRaw" type="number" min="0" step="1" placeholder="0"></label>
+      <label>Max raw price ($)<input id="maxRaw" type="number" min="0" step="1" placeholder="No limit"></label>
+      <label>Min expected profit ($)<input id="minProfit" type="number" step="1" value="0"></label>
+      <fieldset>
+        <legend>Grading companies</legend>
+        <label class="check"><input type="checkbox" class="co" value="PSA" checked> PSA</label>
+        <label class="check"><input type="checkbox" class="co" value="BGS" checked> BGS</label>
+        <label class="check"><input type="checkbox" class="co" value="CGC" checked> CGC</label>
+        <label class="check"><input type="checkbox" class="co" value="SGC" checked> SGC</label>
+      </fieldset>
+    </div>
+    <div class="actions">
+      <button id="scanBtn" class="primary" type="button" disabled>Scan</button>
+      <button id="stopBtn" class="ghost hidden" type="button">Stop</button>
+      <span id="pickHint" class="muted small">Pick a category first.</span>
+    </div>
+    <div id="progress" class="hidden">
+      <div class="bar"><div id="barFill"></div></div>
+      <div class="row-between small"><span id="stage"></span><span id="count"></span></div>
+      <details><summary>Activity log</summary><pre id="log"></pre></details>
+    </div>
+    <div id="error" class="error hidden"></div>
+  </section>
+
+  <section class="panel pick hidden" id="pickPanel"></section>
+
+  <section class="panel" id="resultsPanel">
+    <div class="row-between">
+      <h2>3. Results</h2>
+      <a id="csvLink" class="ghost btn hidden" href="#">Download CSV</a>
+    </div>
+    <p class="muted small" id="resultsNote">Results appear here as each card is checked.</p>
+    <div class="table-wrap">
+      <table id="results">
+        <thead>
+          <tr>
+            <th data-sort="score" class="num">Score</th>
+            <th data-sort="title">Card</th>
+            <th data-sort="buy_price" class="num">Raw buy</th>
+            <th data-sort="best_company">Best grader</th>
+            <th data-sort="top" class="num">Top grade sells for</th>
+            <th data-sort="expected_profit" class="num">Expected profit</th>
+            <th data-sort="roi" class="num">ROI</th>
+            <th data-sort="profit9" class="num">If it's a 9</th>
+            <th data-sort="trend" class="num">Raw 3-mo</th>
+            <th data-sort="trend10" class="num">PSA 10 3-mo</th>
+            <th data-sort="volume" class="num">PSA 10 sales / mo</th>
+            <th>History</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" id="settingsForm">
+    <h2>Settings</h2>
+    <h3>API keys (optional)</h3>
+    <p class="muted small">Without keys the program reads public PriceCharting / SportsCardsPro pages. Keys give more reliable data.</p>
+    <label>PriceCharting API token <input name="pricecharting_api_token" type="password" autocomplete="off"></label>
+    <label>SportsCardsPro API token <input name="sportscardspro_api_token" type="password" autocomplete="off"></label>
+    <label>eBay App ID (Client ID) <input name="ebay_client_id" type="text" autocomplete="off"></label>
+    <label>eBay Cert ID (Client Secret) <input name="ebay_client_secret" type="password" autocomplete="off"></label>
+
+    <h3>Data sources</h3>
+    <label class="check"><input type="checkbox" name="use_pricecharting_api"> Use PriceCharting / SportsCardsPro API (when a token is set)</label>
+    <label class="check"><input type="checkbox" name="use_scraping"> Read PriceCharting / SportsCardsPro web pages (price history and sales volume)</label>
+    <label class="check"><input type="checkbox" name="use_ebay_api"> Use eBay API for the cheapest raw listing (when keys are set)</label>
+    <label class="check"><input type="checkbox" name="use_ebay_sold_scrape"> Read eBay sold listings (best effort; eBay often blocks this)</label>
+
+    <h3>Money</h3>
+    <div class="grid2">
+      <label>Chance of top grade (10, or 9.5 at BGS) (%) <input name="chance_of_top_grade" type="number" min="0" max="100" step="1"></label>
+      <label>Shipping + insurance per card ($) <input name="shipping_per_card" type="number" min="0" step="0.5"></label>
+      <label>Selling fees (%) <input name="selling_fee_percent" type="number" min="0" step="0.25"></label>
+    </div>
+    <p class="muted small">Grading fee per card by the card's graded value. Format: <code>max value:fee</code>, comma separated. Check the graders' sites for current prices.</p>
+    <div id="tiers"></div>
+
+    <h3>Scan size</h3>
+    <div class="grid2">
+      <label>Sets picked by default <input name="sets_to_scan" type="number" min="1" max="50"></label>
+      <label>Pages per set (150 cards each) <input name="pages_per_set" type="number" min="1" max="10"></label>
+      <label>Cards to check in detail <input name="cards_to_deep_check" type="number" min="1" max="300"></label>
+      <label>Seconds between requests <input name="request_delay_seconds" type="number" min="0.5" step="0.5"></label>
+      <label>Reuse downloaded pages for (hours) <input name="cache_hours" type="number" min="0" step="1"></label>
+    </div>
+    <div class="actions">
+      <button class="primary" value="save" type="submit">Save</button>
+      <button class="ghost" value="cancel" formnovalidate type="submit">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
